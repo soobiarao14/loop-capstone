@@ -16,6 +16,19 @@ function ConvertFrom-ObjToHashtable {
         $h = @{}
         foreach ($prop in $Obj.PSObject.Properties) {
             $raw = $Obj.($prop.Name)
+            $isListKey = ($prop.Name -in @('processed_claims', 'blocked_candidates', 'runs', 'prs', 'pending'))
+            if ($isListKey) {
+                if ($null -eq $raw) {
+                    $h[$prop.Name] = New-Object System.Collections.ArrayList
+                } elseif ($raw -is [object[]]) {
+                    $elems = @($raw | ForEach-Object { ConvertFrom-ObjToHashtable $_ })
+                    $h[$prop.Name] = New-Object System.Collections.ArrayList (,($elems))
+                } else {
+                    $single = @(ConvertFrom-ObjToHashtable $raw)
+                    $h[$prop.Name] = New-Object System.Collections.ArrayList (,($single))
+                }
+                continue
+            }
             if ($raw -is [object[]] -and $raw.Count -eq 0) {
                 $h[$prop.Name] = New-Object System.Collections.ArrayList
                 continue

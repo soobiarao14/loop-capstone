@@ -158,7 +158,7 @@ Register-Test 'D: budget exceeded -> loop stops safely' {
     Assert-Equal $run.ExitCode 0 'budget-stop must be a clean, safe exit'
     $summary = Get-TestSummary $run.StdOut
     Assert ($null -ne $summary) 'RUN_SUMMARY missing from run output'
-    Assert-Equal [int]$summary.candidates_processed 0 'no candidates may be processed beyond the budget'
+    Assert-Equal ([int]$summary.candidates_processed) 0 'no candidates may be processed beyond the budget'
 
     $log = Get-ChildRunLog $clone
     Assert ($log) 'run log must exist'
