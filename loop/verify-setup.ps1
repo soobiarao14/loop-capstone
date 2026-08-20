@@ -31,7 +31,7 @@ $repoCheck = Invoke-Captured $git @('-C', $RealRoot, 'rev-parse', '--git-dir')
 if ($repoCheck.ExitCode -eq 0) { Add-Check 'repository' 'PASS' $RealRoot } else { Add-Check 'repository' 'FAIL' 'not a git repository' }
 $mainCheck = Invoke-Captured $git @('-C', $RealRoot, 'rev-parse', '--verify', '--quiet', 'refs/heads/main')
 if ($mainCheck.ExitCode -eq 0) {
-    Add-Check 'main branch' 'PASS' ((Invoke-Captured $git @('-C', $RealRoot, 'rev-parse', 'short', 'main')).StdOut.Trim())
+    Add-Check 'main branch' 'PASS' ((Invoke-Captured $git @('-C', $RealRoot, 'rev-parse', '--short=7', 'main')).StdOut.Trim())
 } else { Add-Check 'main branch' 'FAIL' 'main missing' }
 $wtOk = (Invoke-Captured $git @('-C', $RealRoot, 'worktree', 'list')).ExitCode -eq 0
 if ($wtOk) { Add-Check 'git worktree' 'PASS' 'worktree command functional' } else { Add-Check 'git worktree' 'FAIL' 'worktree unsupported' }
