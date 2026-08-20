@@ -14,7 +14,7 @@ Set `MYAPP_MODE=prod` for production mode.
 
 ## Run
 
-Start the server with: `python app/src/server_old.py`
+Start the server with: `python app/src/server.py`
 
 The web dashboard listens on port 8080.
 
