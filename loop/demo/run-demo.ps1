@@ -16,6 +16,7 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '..\lib\load.ps1')
 . (Join-Path $PSScriptRoot '..\lib\testsupport.ps1')
 Set-ProcessPath
+$null = Initialize-Config
 $RealRoot = $global:LoopRepoRoot
 $git = Get-GitPath
 $demoLines = New-Object System.Collections.ArrayList
@@ -63,7 +64,7 @@ if ($run1.ExitCode -ne 0 -or $null -eq $s1 -or $s1.exit -ne 0) {
     exit 1
 }
 
-[void](Read-Spine (Join-Path $clone 'progress.md'))
+if (-not (Read-Spine (Join-Path $clone 'progress.md'))) { Initialize-Spine (Join-Path $clone 'progress.md') }
 $mem1 = Get-SpineMemory
 Demo-Note ('[SPINE READ]  state=' + $mem1.state + ' last_heartbeat=' + $mem1.last_heartbeat + ' prior_runs=' + ($mem1.total_runs - 1))
 $claims = Read-Json (Join-Path $clone 'loop\logs\last-claims.json')
@@ -106,7 +107,7 @@ Demo-Note ('[MAKER]       ' + $badMaker + '   <-- bad change applied')
 $badReviewer = Get-GrepLog $cloneBad 'reviewer FAIL'
 Demo-Note ('[CHECKER]     ' + $badReviewer + '   <-- independent reviewer rejects')
 if ($s2.pr) { Demo-Note ('[PR]          UNEXPECTED: ' + $s2.pr) } else { Demo-Note '[PR]          NO PR (reviewer FAIL blocks the connector)' }
-[void](Read-Spine (Join-Path $cloneBad 'progress.md'))
+if (-not (Read-Spine (Join-Path $cloneBad 'progress.md'))) { Initialize-Spine (Join-Path $cloneBad 'progress.md') }
 $mem2 = Get-SpineMemory
 Demo-Note ('[SPINE UPDATE] records failure: consecutive_failures=' + $mem2.consecutive_failures + ' failed_claims=' + $mem2.total_failures + ' needs_human=' + $mem2.needs_human)
 $pullRefs2 = @(((Invoke-Captured $git @('-C', $bare, 'for-each-ref', '--format=%(refname)', 'refs/pull/*/head')).StdOut | Where-Object { $_ }))

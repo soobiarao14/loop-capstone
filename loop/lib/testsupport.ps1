@@ -53,13 +53,14 @@ function Invoke-LoopInClone {
     $psi.RedirectStandardError = $true
     $psi.CreateNoWindow = $true
     $psi.WorkingDirectory = $CloneRoot
+    $psi.Arguments = ConvertTo-ArgLine $args
     foreach ($parent in @('PATH', 'SystemRoot', 'LOCALAPPDATA', 'ProgramFiles', 'ProgramFiles(x86)', 'APPDATA', 'USERPROFILE')) {
-        $pv = $env:$parent
-        if ($pv) { $psi.EnvironmentVariables[$parent] = $pv }
+        $pv = Get-Item Env:$parent -ErrorAction SilentlyContinue
+        if ($pv) { $psi.EnvironmentVariables[$parent] = $pv.Value }
     }
     foreach ($k in @('LOOP_CONNECTOR_MODE', 'LOOP_TEST_DOUBLE_REMOTE', 'LOOP_TEST_FORCE_BAD_FIX', 'LOOP_MAX_TOTAL_WORK', 'LOOP_MAX_CANDIDATES', 'LOOP_MAX_CONSECUTIVE_FAILURES')) {
-        $v = $env:$k
-        if ($v) { $psi.EnvironmentVariables[$k] = $v }
+        $v = Get-Item Env:$k -ErrorAction SilentlyContinue
+        if ($v) { $psi.EnvironmentVariables[$k] = $v.Value }
     }
     # ensure PATH for git inside the child
     $psi.EnvironmentVariables['PATH'] = $env:PATH
@@ -72,12 +73,8 @@ function Invoke-LoopInClone {
 
 function Get-TestSummary {
     param([string]$StdOut)
-    foreach ($line in ($StdOut.Split("`n") | Where-Object { $_ -like '^\[loop\] RUN_SUMMARY' })) {
-        $line -match 'RUN_SUMMARY\s+(.+)$' | Out-Null
-        if ($Matches[1]) { return ($Matches[1] | ConvertFrom-Json) }
-    }
-    foreach ($line in ($StdOut.Split("`n"))) {
-        if ($line -match 'RUN_SUMMARY\s+(\{[^{\n]+\})') { return ($Matches[1] | ConvertFrom-Json) }
+    foreach ($line in ($StdOut.Split("`n") | Where-Object { $_ -like '*RUN_SUMMARY*' })) {
+        if ($line -match 'RUN_SUMMARY\s+(\{.*\})') { return ($Matches[1] | ConvertFrom-Json) }
     }
     return $null
 }

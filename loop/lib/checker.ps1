@@ -6,14 +6,17 @@
 
 function Get-HunkInfo {
     param([string]$DiffText)
-    # Returns first hunk's old/new start lines and counts of +/- content lines.
-    $result = [pscustomobject]@{ Hunk = $null; OldStart = 0; NewStart = 0; MinusCount = 0; PlusCount = 0; HunkCount = 0; MinusText = $null; PlusText = $null; Invalid = $true }
+    # Returns first hunk's old/new claim-line positions (exact line of the +/-
+    # changes), counts of +/- content lines, and the first minus/plus bodies.
+    $result = [pscustomobject]@{ Hunk = $null; OldStart = 0; NewStart = 0; OldClaimLine = 0; NewClaimLine = 0; MinusCount = 0; PlusCount = 0; HunkCount = 0; MinusText = $null; PlusText = $null; Invalid = $true }
     $lines = $DiffText.Split("`n")
     $hunkHeader = $null
     $minus = @()
     $plus = @()
     $inBody = $false
     $hunkCount = 0
+    $oldCursor = 0
+    $newCursor = 0
     foreach ($l in $lines) {
         if ($l -match '^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@') {
             $result.HunkCount++
@@ -21,6 +24,8 @@ function Get-HunkInfo {
                 $hunkHeader = $l
                 $result.OldStart = [int]$Matches[1]
                 $result.NewStart = [int]$Matches[3]
+                $oldCursor = $result.OldStart
+                $newCursor = $result.NewStart
                 $inBody = $true
                 $minus = New-Object System.Collections.ArrayList
                 $plus = New-Object System.Collections.ArrayList
@@ -29,8 +34,20 @@ function Get-HunkInfo {
             }
             continue
         }
-        if ($inBody -and $l.StartsWith('-') -and -not $l.StartsWith('---')) { [void]$minus.Add($l) }
-        elseif ($inBody -and $l.StartsWith('+') -and -not $l.StartsWith('+++')) { [void]$plus.Add($l) }
+        if ($inBody) {
+            if ($l.StartsWith('-') -and -not $l.StartsWith('---')) {
+                if ($minus.Count -eq 0) { $result.OldClaimLine = $oldCursor }
+                [void]$minus.Add($l)
+                $oldCursor++
+            } elseif ($l.StartsWith('+') -and -not $l.StartsWith('+++')) {
+                if ($plus.Count -eq 0) { $result.NewClaimLine = $newCursor }
+                [void]$plus.Add($l)
+                $newCursor++
+            } elseif (-not $l.StartsWith('\')) {
+                $oldCursor++
+                $newCursor++
+            }
+        }
     }
     if ($hunkHeader) {
         $result.Hunk = $hunkHeader
@@ -56,11 +73,12 @@ function Invoke-Checker {
     )
     $git = Get-GitPath
     $reasons = New-Object System.Collections.ArrayList
-    $verdict = 'PASS'
+    $script:reasonList = $reasons
+    $script:reasonVerdict = 'PASS'
     function Fail-Check {
         param([string]$Msg)
-        $script:verdict = 'FAIL'
-        $script:reasons.Add($Msg)
+        $script:reasonVerdict = 'FAIL'
+        [void]$script:reasonList.Add($Msg)
     }
 
     $headSha = ((Invoke-Captured $git @('-C', $Worktree, 'rev-parse', 'HEAD')).StdOut).Trim()
@@ -85,7 +103,7 @@ function Invoke-Checker {
     if ($null -eq $recomputed -or "$recomputed" -ne "$($Candidate.expected)") {
         Fail-Check "maker expectation not independently confirmed (recomputed='$recomputed' expected='$($Candidate.expected)')"
     } else {
-        [void]$reasons.Add("expected_recomputed=$( $recomputed)")
+        [void]$reasons.Add("expected_recomputed=$recomputed")
     }
 
     # 2. exact diff scope
@@ -93,7 +111,7 @@ function Invoke-Checker {
     $nameList = @($nameOnly | Where-Object { $_ })
     if ($nameList.Count -ne 1) {
         Fail-Check "diff touches $($nameList.Count) files, expected exactly 1: $nameOnly"
-    } elseif ($nameList[0] -ine ($Candidate.file -replace '/', '\')) {
+    } elseif ((($nameList[0] -replace '\\', '/') -ine ($Candidate.file -replace '\\', '/'))) {
         Fail-Check "diff touches unexpected file: $($nameList[0]) (expected $($Candidate.file))"
     } else {
         [void]$reasons.Add("files_changed=$($nameList[0])")
@@ -110,10 +128,10 @@ function Invoke-Checker {
         [void]$reasons.Add('one_line_change=yes')
     }
     $wantedLine = [int]$Candidate.line
-    $oldIsClaim = ($hunk.OldStart -eq $wantedLine)
-    $newIsClaim = ($hunk.NewStart -eq $wantedLine)
+    $oldIsClaim = ($hunk.OldClaimLine -eq $wantedLine)
+    $newIsClaim = ($hunk.NewClaimLine -eq $wantedLine)
     if (-not $oldIsClaim -or -not $newIsClaim) {
-        Fail-Check "changed line $($hunk.OldStart)/$($hunk.NewStart) is not the claimed line $wantedLine"
+        Fail-Check "changed line $($hunk.OldClaimLine)/$($hunk.NewClaimLine) is not the claimed line $wantedLine"
     } else {
         [void]$reasons.Add("line_changed=$wantedLine")
     }
@@ -150,7 +168,7 @@ function Invoke-Checker {
 
     # 4. verification state on the branch
     $gt2 = Get-GroundTruth $Worktree
-    $line = Get-FileTextLine $Worktree $Candidate.file [int]$Candidate.line
+    $line = Get-FileTextLine $Worktree $Candidate.file ([int]$Candidate.line)
     if ($null -eq $line) { Fail-Check 'claimed line missing from branch file' }
     else {
         $freshOk = $false
@@ -178,11 +196,11 @@ function Invoke-Checker {
     if ($remotes.Count -gt 0) { Fail-Check "branch already visible on a remote: $($remotes -join ', ')" }
     else { [void]$reasons.Add('branch_not_pushed=yes') }
 
-    if ($verdict -eq 'PASS') {
+    if ($script:reasonVerdict -eq 'PASS') {
         [void]$reasons.Add('all_checks_passed=yes')
     }
     return [pscustomobject]@{
-        verdict = $verdict
+        verdict = $script:reasonVerdict
         head_sha = $headSha
         reasons = $reasons
         base_sha = $BaseSha

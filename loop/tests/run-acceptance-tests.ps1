@@ -20,7 +20,9 @@ Set-StrictMode -Version 2.0
 $ErrorActionPreference = 'Stop'
 
 . (Join-Path $PSScriptRoot '..\lib\load.ps1')
+. (Join-Path $PSScriptRoot '..\lib\testsupport.ps1')
 Set-ProcessPath
+$null = Initialize-Config
 $RealRoot = $global:LoopRepoRoot
 $git = Get-GitPath
 $tmpBase = Join-Path (Join-Path (Join-Path $RealRoot 'loop') 'tests') 'tmp'
@@ -41,7 +43,7 @@ function Register-Test {
 }
 
 function Assert {
-    param([bool]$Cond, [string]$Msg)
+    param($Cond, [string]$Msg)
     if (-not $Cond) { throw "assert failed: $Msg" }
 }
 
@@ -60,7 +62,7 @@ function Get-ChildRunLog {
 function Get-CloneMemory {
     param([string]$CloneRoot)
     $spine = Join-Path $CloneRoot 'progress.md'
-    [void](Read-Spine $spine)
+    if (-not (Read-Spine $spine)) { Initialize-Spine $spine }
     return (Get-SpineMemory)
 }
 
@@ -179,7 +181,7 @@ Register-Test 'E: known item in progress.md -> not processed as NEW' {
     $knownId = $sweep1.candidates[0].id
 
     $spine = Join-Path $clone 'progress.md'
-    [void](Read-Spine $spine)
+    if (-not (Read-Spine $spine)) { Initialize-Spine $spine }
     $mem = Get-SpineMemory
     Add-SpineClaimRecord $mem ([ordered]@{ id = $knownId; file = 'X'; line = 0; claim_type = 'unit'; state = 'fixed'; run_id = 'seed'; pr = $null; when = (Get-IsoNow) })
     Write-Spine $spine

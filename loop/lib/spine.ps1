@@ -15,7 +15,12 @@ function ConvertFrom-ObjToHashtable {
     if ($Obj -is [System.Management.Automation.PSCustomObject]) {
         $h = @{}
         foreach ($prop in $Obj.PSObject.Properties) {
-            $v = ConvertFrom-ObjToHashtable $prop.Value
+            $raw = $Obj.($prop.Name)
+            if ($raw -is [object[]] -and $raw.Count -eq 0) {
+                $h[$prop.Name] = New-Object System.Collections.ArrayList
+                continue
+            }
+            $v = ConvertFrom-ObjToHashtable $raw
             if ($v -is [object[]]) {
                 $h[$prop.Name] = New-Object System.Collections.ArrayList (,($v))
             } else {
@@ -25,7 +30,9 @@ function ConvertFrom-ObjToHashtable {
         return $h
     }
     if ($Obj -is [object[]]) {
-        return @($Obj | ForEach-Object { ConvertFrom-ObjToHashtable $_ })
+        $result = @($Obj | ForEach-Object { ConvertFrom-ObjToHashtable $_ })
+        if ($null -eq $result) { $result = @() }
+        return $result
     }
     return $Obj
 }

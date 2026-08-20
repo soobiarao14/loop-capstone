@@ -3,11 +3,11 @@
 # When the budget is exceeded the loop must stop safely, log, and update the
 # spine. Nobody retries forever.
 
-$script:BudgetState = $null
+$script:LoopBudgetState = $null
 
 function Initialize-Budget {
     param($MaxOps, [int]$MaxMinutes)
-    $script:BudgetState = @{
+    $script:LoopBudgetState = @{
         ops        = 0
         started    = (Get-Date)
         max_ops    = $MaxOps
@@ -17,23 +17,23 @@ function Initialize-Budget {
 
 function Use-BudgetOp {
     param([int]$Count = 1)
-    if ($null -eq $script:BudgetState) { Initialize-Budget 12 15 }
-    $script:BudgetState.ops += $Count
+    if ($null -eq $script:LoopBudgetState) { Initialize-Budget 12 15 }
+    $script:LoopBudgetState.ops += $Count
 }
 
 function Get-BudgetOps {
-    if ($null -eq $script:BudgetState) { return 0 }
-    return [int]$script:BudgetState.ops
+    if ($null -eq $script:LoopBudgetState) { return 0 }
+    return [int]$script:LoopBudgetState.ops
 }
 
 function Test-BudgetOverrun {
-    # Returns $true when the run must stop.
-    if ($null -eq $script:BudgetState) { return $false }
-    if ([int]$script:BudgetState.ops -ge [int]$script:BudgetState.max_ops) {
+    # Returns 'ops', 'time' or $false.
+    if ($null -eq $script:LoopBudgetState) { return $false }
+    if ([int]$script:LoopBudgetState.ops -ge [int]$script:LoopBudgetState.max_ops) {
         return 'ops'
     }
-    $elapsed = (Get-Date) - $script:BudgetState.started
-    if ($elapsed.TotalMinutes -ge $script:BudgetState.max_minutes) {
+    $elapsed = (Get-Date) - $script:LoopBudgetState.started
+    if ($elapsed.TotalMinutes -ge $script:LoopBudgetState.max_minutes) {
         return 'time'
     }
     return $false

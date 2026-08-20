@@ -49,9 +49,10 @@ function Initialize-Config {
 
     # A "force bad fix" injection is strictly test/demo only. It is detected
     # from the environment so a scheduled production run can never enable it.
-    $cfg.loop.test_force_bad_fix = ($env:LOOP_TEST_FORCE_BAD_FIX -eq '1')
-    $cfg.loop.connector_mode = $env:LOOP_CONNECTOR_MODE
-    if (-not $cfg.loop.connector_mode) { $cfg.loop.connector_mode = 'auto' }
+    $cfg.loop | Add-Member -NotePropertyName test_force_bad_fix -NotePropertyValue ($env:LOOP_TEST_FORCE_BAD_FIX -eq '1') -Force
+    $mode = $env:LOOP_CONNECTOR_MODE
+    if (-not $mode) { $mode = 'auto' }
+    $cfg.loop | Add-Member -NotePropertyName connector_mode -NotePropertyValue $mode -Force
 
     $global:LoopConfig = $cfg
     return $cfg

@@ -6,19 +6,20 @@
 
 function Test-WorktreeIsolation {
     param([string]$RepoRoot, [string]$Worktree)
-    $rootFull = [System.IO.Path]::GetFullPath((Resolve-Path -LiteralPath $RepoRoot).Path)
-    $wtFull = [System.IO.Path]::GetFullPath((Resolve-Path -LiteralPath $Worktree).Path)
+    $rootFull = [System.IO.Path]::GetFullPath((Resolve-Path -LiteralPath $RepoRoot).Path).TrimEnd('\')
+    $wtFull = [System.IO.Path]::GetFullPath((Resolve-Path -LiteralPath $Worktree).Path).TrimEnd('\')
     if ($wtFull -ieq $rootFull) { return $false }
     $git = Get-GitPath
-    $topLevel = ((Invoke-Captured $git @('-C', $Worktree, 'rev-parse', '--show-toplevel')).StdOut).Trim()
-    if (-not $topLevel) { return $false }
-    $topFull = [System.IO.Path]::GetFullPath($topLevel)
-    if ($topFull -ine $rootFull) { return $false }
-    $gitDir = ((Invoke-Captured $git @('-C', $RepoRoot, 'rev-parse', '--git-dir')).StdOut).Trim()
-    if ($gitDir) {
-        $wtGitDir = ((Invoke-Captured $git @('-C', $Worktree, 'rev-parse', '--git-dir')).StdOut).Trim()
-        if ($wtGitDir -ieq $gitDir) { return $false }
-    }
+    $mainTop = ((Invoke-Captured $git @('-C', $RepoRoot, 'rev-parse', '--show-toplevel')).StdOut).Trim()
+    if (-not $mainTop) { return $false }
+    $mainTop = [System.IO.Path]::GetFullPath($mainTop).TrimEnd('\')
+    if ($mainTop -ine $rootFull) { return $false }
+    # The worktree must share the same git common dir as the repository.
+    $mainCommon = ((Invoke-Captured $git @('-C', $RepoRoot, 'rev-parse', '--git-common-dir')).StdOut).Trim()
+    if (-not [System.IO.Path]::IsPathRooted($mainCommon)) { $mainCommon = [System.IO.Path]::GetFullPath((Join-Path $RepoRoot $mainCommon)) }
+    $wtCommon = ((Invoke-Captured $git @('-C', $Worktree, 'rev-parse', '--git-common-dir')).StdOut).Trim()
+    if (-not [System.IO.Path]::IsPathRooted($wtCommon)) { $wtCommon = [System.IO.Path]::GetFullPath((Join-Path $Worktree $wtCommon)) }
+    if (($mainCommon -replace '\\', '/').TrimEnd('/') -ine ($wtCommon -replace '\\', '/').TrimEnd('/')) { return $false }
     return $true
 }
 
@@ -128,12 +129,12 @@ function Invoke-Maker {
         if (-not $ForceBadFix) {
             $changed = (Invoke-Captured $git @('-C', $Worktree, 'diff', '--name-only')).StdOut.Trim()
             $changedList = @($changed | Where-Object { $_ })
-            if ($changedList.Count -ne 1 -or $changedList[0] -ine ($relFile -replace '/', '\')) {
+            if ($changedList.Count -ne 1 -or (($changedList[0] -replace '\\', '/') -ine ($relFile -replace '\\', '/'))) {
                 throw "scope violation: expected only '$relFile' changed, got: $changed"
             }
             $unified = (Invoke-Captured $git @('-C', $Worktree, 'diff', '--unified=0', '--', $relFile)).StdOut
-            $plus = @($unified.Split("`n") | Where-Object { $_ -like '+*' -and $_ -notlike '+++' })
-            $minus = @($unified.Split("`n") | Where-Object { $_ -like '-*' -and $_ -notlike '---' })
+            $plus = @($unified.Split("`n") | Where-Object { $_ -like '+*' -and $_ -notlike '+++*' })
+            $minus = @($unified.Split("`n") | Where-Object { $_ -like '-*' -and $_ -notlike '---*' })
             if ($plus.Count -ne 1 -or $minus.Count -ne 1) {
                 throw "maker produced multi-line/multi-token diff (self-check failed): +$($plus.Count) -$($minus.Count)"
             }

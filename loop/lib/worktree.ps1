@@ -61,7 +61,7 @@ function Cleanup-AbandonedWorktrees {
     if (-not $git) { return }
     $wtRoot = Join-Path (Join-Path $RepoRoot 'loop') 'worktrees'
     if (-not (Test-Path -LiteralPath $wtRoot)) { return }
-    $active = New-Object System.Collections.HashSet
+    $active = New-Object 'System.Collections.Generic.HashSet[string]'
     foreach ($wp in (Invoke-Captured $git @('-C', $RepoRoot, 'worktree', 'list', '--porcelain')).StdOut) {
         if ($wp -match '^\s*worktree\s+(.+)$') { [void]$active.Add(([System.IO.Path]::GetFullPath($Matches[1])).Trim()) }
     }

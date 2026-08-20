@@ -102,6 +102,19 @@ function Get-PythonPath {
     return Get-ResolvedExe 'python' $candidates
 }
 
+function ConvertTo-ArgLine {
+    # Build a command-line string with each argument double-quoted (Windows
+    # ProcessStartInfo.Arguments semantics; ArgumentList is .NET Core only).
+    param([string[]]$Arguments)
+    $parts = New-Object System.Collections.ArrayList
+    foreach ($a in $Arguments) {
+        if ($null -eq $a) { continue }
+        $escaped = $a -replace '"', '\"'
+        [void]$parts.Add('"' + $escaped + '"')
+    }
+    return ($parts -join ' ')
+}
+
 function Invoke-Captured {
     # Runs a command line and returns @{ ExitCode; StdOut; StdErr }
     param([string]$FilePath, [string[]]$Arguments, [string]$WorkingDir)
@@ -111,8 +124,8 @@ function Invoke-Captured {
     $psi.RedirectStandardOutput = $true
     $psi.RedirectStandardError = $true
     $psi.CreateNoWindow = $true
+    $psi.Arguments = ConvertTo-ArgLine $Arguments
     if ($WorkingDir) { $psi.WorkingDirectory = $WorkingDir }
-    foreach ($a in $Arguments) { [void]$psi.ArgumentList.Add($a) }
     $proc = [System.Diagnostics.Process]::Start($psi)
     $stdout = $proc.StandardOutput.ReadToEnd()
     $stderr = $proc.StandardError.ReadToEnd()

@@ -14,6 +14,7 @@ $ErrorActionPreference = 'SilentlyContinue'
 
 . (Join-Path $PSScriptRoot 'lib\load.ps1')
 Set-ProcessPath
+$null = Initialize-Config
 $RealRoot = $global:LoopRepoRoot
 $git = Get-GitPath
 
@@ -41,8 +42,12 @@ $gh = Get-GhPath
 if ($gh) {
     Add-Check 'gh CLI' 'PASS' $gh
     $auth = Invoke-Captured $gh @('auth', 'status', '--hostname', 'github.com')
-    if ($auth.ExitCode -eq 0) { Add-Check 'gh auth' 'PASS' 'authenticated to github.com' }
-    else { Add-Check 'gh auth' 'FAIL' 'run: gh auth login (required before enabling the heartbeat)' }
+    $authText = ($auth.StdOut + $auth.StdErr)
+    if ($auth.ExitCode -eq 0 -and $authText -match 'logged in' -and $authText -notmatch 'not logged') {
+        Add-Check 'gh auth' 'PASS' 'authenticated to github.com'
+    } else {
+        Add-Check 'gh auth' 'FAIL' 'run: gh auth login (required before enabling the heartbeat)'
+    }
 } else {
     Add-Check 'gh CLI' 'FAIL' 'gh not found - install GitHub CLI'
 }

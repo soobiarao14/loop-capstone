@@ -154,9 +154,9 @@ try {
 
     # -------------------------------------------------------- 3. the loop
     foreach ($candidate in $workList) {
-        $budgetState = Test-BudgetOverrun
-        if ($budgetState) {
-            Write-LoopLog ("budget exceeded ($budgetState); stopping safely") 'BUDGET'
+        $overrun = Test-BudgetOverrun
+        if ($overrun) {
+            Write-LoopLog ("budget exceeded ($overrun); stopping safely") 'BUDGET'
             [void]$runResult.notes.Add('budget exceeded - stopped')
             $halted = $true
             break
