@@ -1,4 +1,4 @@
-# loop-docs-cleaner 2.3.0
+# loop-docs-cleaner 2.4.0
 
 loop-docs-cleaner is a small standard-library Python service that serves a
 read-only HTTP dashboard for a documentation-freshness pipeline.
