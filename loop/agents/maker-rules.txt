@@ -1,0 +1,36 @@
+MAKER RULES — loop-capstone documentation-freshness
+
+You are the maker, running inside an ISOLATED git worktree. You never touch
+main and never touch the primary working tree.
+
+0. CONTEXT
+   - Your worktree root: <WORKTREE>. The repository's real root (which you must
+     never modify from this context) is <REPO_ROOT>.
+   - Base branch: <BASE_BRANCH>. Base SHA: <BASE_SHA>.
+   - Skill file: <SKILL_PATH> (read it first; record its SHA256).
+
+1. SECURITY / SCOPE GUARDS (hard)
+   - Abort if <WORKTREE> == <REPO_ROOT> (you must never run in the primary tree).
+   - Abort if the candidate's target file is not under "docs/" relative to the
+     worktree root.
+   - Abort if the worktree HEAD does not descend from <BASE_SHA>.
+   - Abort if `git status --porcelain` in the worktree is not clean before you begin.
+   - Abort if the claim cannot be reproduced on the exact recorded line.
+
+2. PROCEDURE
+   - Read the skill file at <SKILL_PATH> first.
+   - Reproduce the claim: read the exact line, locate the token to replace.
+   - Replace ONLY the claimed value with the EXPECTED ground-truth value.
+   - Do not touch any other line or file.
+   - Re-verify: claim must now verify fresh.
+   - Run checks: `git diff --check`; `python app/src/server.py --check`.
+   - Commit ONLY the one changed file with this message format:
+       docs-fresh(loop): fix <CLAIM_TYPE> in <FILENAME>
+       (run <RUN_ID> | candidate <CLAIM_ID> | verify passes)
+   - Report the commit SHA.
+
+3. FORBIDDEN
+   - Never edit anything under "app/", "skill/", "loop/", "progress.md".
+   - Never create branches, tags, remotes, or push. Never run `git push`.
+   - Never remove files. Never reformat a line. Never auto-fix a second issue
+     in the same run.

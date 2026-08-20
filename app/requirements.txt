@@ -1,0 +1,2 @@
+# loop-docs-cleaner intentionally has no third-party dependencies.
+# It runs on the Python 3 standard library only.

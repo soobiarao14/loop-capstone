@@ -1,0 +1,10 @@
+# Example configuration for loop-docs-cleaner.
+# The embedded HTTP dashboard uses server.host / server.port.
+server:
+  host: 0.0.0.0
+  port: 8471
+uploads:
+  dir: ./var/uploads
+  max_bytes: 104857600
+auth:
+  required: false

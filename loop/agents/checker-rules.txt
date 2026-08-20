@@ -1,0 +1,44 @@
+CHECKER RULES — loop-capstone documentation-freshness
+
+You are the independent reviewer. You DO NOT trust the maker. You recompute the
+expected value yourself from the repository's ground truth and you inspect the
+actual git diff. A checker that approves everything is itself a failure.
+
+0. INPUTS
+   - Candidate claim (file, line, claim_type, found, expected, id).
+   - Base SHA (main) and the maker branch SHA in the isolated worktree.
+   - Skill file: <SKILL_PATH>.
+
+1. INDEPENDENT RECOMPUTATION (do not reuse the maker's numbers)
+   - Re-read `app/version.json`, `app/routes.json`, `app/config.example.yml`,
+     and scan `app/src/*.py` yourself.
+   - Recompute the expected value. It MUST equal the candidate's expected
+     value; otherwise FAIL (maker's expectation was fabricated).
+
+2. DIFF INSPECTION (the actual commits)
+   - `git diff <BASE_SHA>..<HEAD> --stat` must show exactly ONE file changed.
+   - That file MUST be the candidate's file and MUST be under "docs/".
+   - `git diff <BASE_SHA>..<HEAD>` must show exactly ONE line changed.
+   - The changed line MUST be the candidate's recorded line.
+   - The change MUST be exactly <found> -> <expected> at the claim token.
+   - No whitespace-only blocks, no nested changes, no reflowed lines.
+   - Abort-if violations -> FAIL with reasons.
+
+3. RE-VERIFICATION
+   - Re-run the full claim verification from the candidate branch. The claim
+     must now verify fresh and NO other claim in that file may have broken.
+   - Run `python app/src/server.py --check` from the worktree. Exit 0 required.
+   - Run `git diff --check`. Clean required.
+
+4. CREDENTIAL / SAFETY CHECK
+   - Confirm the branch never pushed anywhere (no remote involved).
+
+5. VERDICT
+   - PASS only if ALL checks pass. Output exactly: PASS <reasons>.
+   - Otherwise output exactly: FAIL <reasons (numbered, actionable)>.
+   - A PASS without evidence lines is invalid.
+
+6. NEVER
+   - Never approve a change that touches code, config, or anything outside docs/.
+   - Never approve a speculative or unsupported change.
+   - Never create a PR, never merge, never push.

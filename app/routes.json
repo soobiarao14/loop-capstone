@@ -1,0 +1,7 @@
+{
+  "routes": [
+    { "path": "/api/health", "method": "GET" },
+    { "path": "/api/status", "method": "GET" },
+    { "path": "/api/report", "method": "POST" }
+  ]
+}

@@ -1,0 +1,37 @@
+# The Loop — persistent memory (spine)
+
+This file is the loop's ONLY persistent memory. It is read FIRST on every
+heartbeat and rewritten after every run. It is runtime state: local to this
+machine, intentionally NOT tracked in git (see README -> SPINE).
+
+The machine-readable memory block below is what the loop actually reads and
+writes. `start_of_week_run` is the real date/time the seven-day observation
+period began and is set by the RUNBOOK "DAY 0" step.
+
+<!-- LOOP_MEMORY_START -->
+{
+  "schema": 1,
+  "loop": "loop-capstone",
+  "state": "OK",
+  "needs_human": false,
+  "needs_human_reason": null,
+  "last_heartbeat": null,
+  "last_successful_run": null,
+  "run_counter": 0,
+  "total_runs": 0,
+  "total_candidates": 0,
+  "total_passes": 0,
+  "total_failures": 0,
+  "total_prs": 0,
+  "total_human_handoffs": 0,
+  "consecutive_failures": 0,
+  "connector_unavailable": 0,
+  "start_of_week_run": null,
+  "processed_claims": [],
+  "blocked_candidates": [],
+  "runs": [],
+  "prs": [],
+  "budget_usage": { "ops": 0, "est_cost_usd": 0.0 },
+  "pending": []
+}
+<!-- LOOP_MEMORY_END -->

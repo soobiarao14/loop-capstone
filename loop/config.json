@@ -1,0 +1,41 @@
+{
+  "loop": {
+    "name": "loop-capstone",
+    "cadence_minutes": 1440,
+    "max_run_minutes": 15,
+    "note": "cadence_minutes is the production once-daily value; tests and the demo override it locally."
+  },
+  "budget": {
+    "max_candidates_per_heartbeat": 2,
+    "max_maker_attempts_per_candidate": 2,
+    "max_reviewer_attempts_per_candidate": 2,
+    "max_total_work_per_run": 12,
+    "max_consecutive_failures": 3,
+    "max_blocked_candidates": 5,
+    "max_worktree_age_hours": 72,
+    "est_cost_usd_per_op": 0.0
+  },
+  "paths": {
+    "spine": "progress.md",
+    "skill": "skill/docs-freshness.md",
+    "maker_rules": "loop/agents/maker-rules.txt",
+    "checker_rules": "loop/agents/checker-rules.txt",
+    "logs": "loop/logs",
+    "worktrees": "loop/worktrees",
+    "disabled_flag": "loop/.disabled",
+    "lock_file": "loop/.loop.lock",
+    "claims_report": "loop/logs/last-claims.json"
+  },
+  "freshness": {
+    "doc_roots": ["docs"],
+    "code_roots": ["app/src"],
+    "claim_types": ["version", "port", "file_ref", "command", "env_var", "endpoint"]
+  },
+  "connector": {
+    "provider": "gh",
+    "mode": "auto",
+    "token_env": "GH_TOKEN",
+    "auto_merge": false,
+    "pr_base": "main"
+  }
+}

@@ -1,0 +1,18 @@
+# ---- runtime state: never tracked ----
+loop/logs/
+loop/worktrees/
+loop/tests/tmp/
+loop/.loop.lock
+loop/.disabled
+loop/setup-status.json
+
+# persistent spine lives on disk, not in git (see README -> SPINE)
+progress.md
+
+# python artifacts
+__pycache__/
+*.pyc
+
+# editor
+.vscode/
+.DS_Store
