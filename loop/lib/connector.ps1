@@ -122,15 +122,22 @@ $MakerEvidence
         if ($push.ExitCode -ne 0) {
             return [pscustomobject]@{ status = 'error'; reason = "push failed: $($push.StdErr)$($push.StdOut)"; mode = $mode }
         }
-        $pr = Invoke-Captured $gh @('pr', 'create', '--repo', $ownerRepo, '--base', $PrBase, '--head', $Branch, '--title', $title, '--body', $body, '--json', 'number,url')
+        # gh pr create does not support --json (verified against the installed
+        # GitHub CLI). The PR is created first, then number/url are read back
+        # with gh pr view which DOES support --json.
+        $pr = Invoke-Captured $gh @('pr', 'create', '--repo', $ownerRepo, '--base', $PrBase, '--head', $Branch, '--title', $title, '--body', $body)
         if ($pr.ExitCode -ne 0) {
             return [pscustomobject]@{ status = 'error'; reason = "gh pr create failed: $($pr.StdErr)$($pr.StdOut)"; mode = $mode }
         }
+        $view = Invoke-Captured $gh @('pr', 'view', $Branch, '--repo', $ownerRepo, '--json', 'number,url')
+        if ($view.ExitCode -ne 0) {
+            return [pscustomobject]@{ status = 'error'; reason = "gh pr view failed: $($view.StdErr)$($view.StdOut)"; mode = $mode }
+        }
         try {
-            $json = $pr.StdOut | ConvertFrom-Json
+            $json = $view.StdOut | ConvertFrom-Json
             return [pscustomobject]@{ status = 'pr_created'; number = $json.number; url = $json.url; mode = $mode; branch = $Branch; sha = $Sha }
         } catch {
-            return [pscustomobject]@{ status = 'error'; reason = "unable to parse gh output: $($pr.StdOut)"; mode = $mode }
+            return [pscustomobject]@{ status = 'error'; reason = "unable to parse gh pr view output: $($view.StdOut)"; mode = $mode }
         }
     }
 

@@ -11,6 +11,7 @@ C repeated failure        -> NEEDS HUMAN
 D budget exceeded         -> loop stops safely
 E existing item in spine  -> not processed as NEW
 F main branch protection  -> maker cannot modify main
+G gh connector            -> pr create never receives --json; number/url via pr view
 
 Exit code 0 => all PASS, otherwise the number of failing tests floor.
 #>
@@ -218,6 +219,60 @@ Register-Test 'F: main branch protection - maker cannot modify main' {
     Assert-Equal $current 'main' 'primary working tree still on main'
     $branchList = (Invoke-Captured $git @('-C', $clone, 'branch', '--list', 'loop/*')).StdOut
     Assert ($branchList -match 'loop/test-f-r2') 'maker branch must exist'
+}
+
+# ---------------------------------------------------------------------------
+Register-Test 'G: gh connector - pr create never receives --json; number/url read back via pr view' {
+    $bare = Reset-TestDoubleOrigin $RealRoot
+    $clone = New-TestClone $bare 'test-g'
+    # Point origin at a github-like URL so Get-OwnerRepo parses it. The git
+    # push and every gh call are intercepted by the stub below, so nothing
+    # touches GitHub.
+    [void](Invoke-Captured $git @('-C', $clone, 'remote', 'set-url', 'origin', 'https://github.com/soobiarao14/loop-capstone.git'))
+
+    $origInvoke = (Get-Item function:Invoke-Captured).ScriptBlock
+    $script:ghCalls = New-Object System.Collections.ArrayList
+    function global:Invoke-Captured {
+        param([string]$FilePath, [string[]]$Arguments, [string]$WorkingDir)
+        if ($FilePath -match 'gh\.exe$') {
+            [void]$script:ghCalls.Add([pscustomobject]@{ exe = $FilePath; args = @($Arguments) })
+            $joined = $Arguments -join ' '
+            if ($joined -match '\bpr\s+create\b') {
+                return [pscustomobject]@{ ExitCode = 0; StdOut = 'created pull request'; StdErr = '' }
+            }
+            if ($joined -match '\bpr\s+view\b') {
+                return [pscustomobject]@{ ExitCode = 0; StdOut = '{"number":741,"url":"https://github.com/soobiarao14/loop-capstone/pull/741"}'; StdErr = '' }
+            }
+            return [pscustomobject]@{ ExitCode = 0; StdOut = 'logged in to github.com'; StdErr = '' }
+        }
+        if ($FilePath -match 'git\.exe$' -and ($Arguments -contains 'push')) {
+            return [pscustomobject]@{ ExitCode = 0; StdOut = ''; StdErr = '' }
+        }
+        return & $origInvoke -FilePath $FilePath -Arguments $Arguments -WorkingDir $WorkingDir
+    }
+
+    try {
+        $candidate = [pscustomobject]@{ id = 'abc123def456'; file = 'docs\guide\README.md'; line = 17; claim_type = 'file_ref'; found = 'app/src/server_old.py'; expected = 'app/src/server.py'; line_text = ''; fixable = $true; note = '' }
+        $conn = Invoke-Connector -Candidate $candidate -Verdict 'PASS' -Branch 'loop/test-g-branch' -Sha 'deadbeef' -RepoRoot $clone -RunId 'test-g-r1' -Mode 'gh'
+        Assert-Equal $conn.status 'pr_created' 'gh connector must create a PR after reviewer PASS'
+        Assert-Equal $conn.number 741 'PR number must come from gh pr view JSON'
+
+        $create = @($script:ghCalls | Where-Object { ($_.args -join ' ') -match '\bpr\s+create\b' })
+        Assert ($create.Count -eq 1) 'exactly one gh pr create invocation expected'
+        $createArgs = @($create[0].args)
+        Assert (-not ($createArgs -contains '--json')) 'gh pr create must never receive --json'
+        Assert (-not ($createArgs -contains 'number,url')) 'gh pr create must not receive json fields'
+
+        $view = @($script:ghCalls | Where-Object { ($_.args -join ' ') -match '\bpr\s+view\b' })
+        Assert ($view.Count -eq 1) 'exactly one gh pr view invocation expected'
+        Assert (@($view[0].args) -contains '--json') 'gh pr view must use --json to read number/url back'
+
+        # FAIL verdict must still be refused by the connector
+        $refused = Invoke-Connector -Candidate $candidate -Verdict 'FAIL' -Branch 'loop/test-g-branch' -Sha 'deadbeef' -RepoRoot $clone -RunId 'test-g-r2' -Mode 'gh'
+        Assert-Equal $refused.status 'refused' 'connector must refuse a FAIL verdict (gate preserved)'
+    } finally {
+        if ($origInvoke) { Set-Item -LiteralPath function:global:Invoke-Captured -Value $origInvoke }
+    }
 }
 
 # ---------------------------------------------------------------------------

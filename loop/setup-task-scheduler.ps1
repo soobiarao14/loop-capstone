@@ -24,8 +24,8 @@ $cmd = Join-Path $here 'run-heartbeat.cmd'
 $disabledFlag = Join-Path $here '.disabled'
 
 function Invoke-Schtasks {
-    param([string[]]$Args)
-    $p = Start-Process -FilePath schtasks.exe -ArgumentList $Args -NoNewWindow -Wait -PassThru -RedirectStandardOutput "$env:TEMP\schtasks.out" -RedirectStandardError "$env:TEMP\schtasks.err"
+    param([string[]]$Arguments)
+    $p = Start-Process -FilePath schtasks.exe -ArgumentList $Arguments -NoNewWindow -Wait -PassThru -RedirectStandardOutput "$env:TEMP\schtasks.out" -RedirectStandardError "$env:TEMP\schtasks.err"
     $out = Get-Content "$env:TEMP\schtasks.out" -Raw -ErrorAction SilentlyContinue
     $err = Get-Content "$env:TEMP\schtasks.err" -Raw -ErrorAction SilentlyContinue
     return [pscustomobject]@{ ExitCode = $p.ExitCode; Out = $out; Err = $err }
